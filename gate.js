@@ -1,9 +1,8 @@
-// APW — ورود یکپارچه + مسیر ریشه صحیح (Cloudflare و GitHub Pages)
+// APW — محافظت صفحات داخلی: فقط با نشست معتبر Supabase
 (function () {
   var SUPABASE_REF = "rtefjfvkjpatzitjjvwe";
   var STORAGE_KEY = "sb-" + SUPABASE_REF + "-auth-token";
 
-  // ریشه سایت: روی GitHub Pages زیر People-Managment است، روی Cloudflare ریشه دامنه
   function siteBase() {
     var p = location.pathname || "/";
     if (p.indexOf("/People-Managment") === 0) {
@@ -14,7 +13,6 @@
   var HOME = siteBase();
   window.APW_BASE = HOME;
 
-  // اگر مسیر اشتباه تو در تو شد (مثل /5s/5s/) اصلاح کن
   var path = location.pathname || "";
   if (/\/5s\/5s/.test(path) || /\/panel\/panel/.test(path) || /\/process\/process/.test(path)) {
     var fixed = HOME;
@@ -25,22 +23,29 @@
     return;
   }
 
-  // فرم ورود صفحات داخلی پنهان
+  // حذف پارامترهای توکن از URL اگر وجود داشته باشند
+  try {
+    var q = new URLSearchParams(location.search);
+    if (q.has("t") || q.has("token")) {
+      q.delete("t");
+      q.delete("token");
+      var qs = q.toString();
+      history.replaceState({}, document.title, location.pathname + (qs ? "?" + qs : "") + location.hash);
+    }
+  } catch (e) {}
+
   var st = document.createElement("style");
   st.textContent = "#login-page{display:none!important}";
   (document.head || document.documentElement).appendChild(st);
 
   function goHome() {
-    var next = location.pathname + location.search + location.hash;
-    var join = HOME.indexOf("?") >= 0 ? "&" : "?";
-    location.replace(HOME + join + "next=" + encodeURIComponent(next));
+    location.replace(HOME);
   }
 
+  // فقط نشست واقعی در localStorage — بدون بای‌پس توکن URL
   var raw = null;
   try { raw = localStorage.getItem(STORAGE_KEY); } catch (e) {}
-  var q = new URLSearchParams(location.search);
-  var hasToken = !!(q.get("t") || q.get("token"));
-  if (!raw && !hasToken) { goHome(); return; }
+  if (!raw) { goHome(); return; }
 
   var hooked = false;
   function hook() {
@@ -49,7 +54,7 @@
     if (!client || !client.auth) return;
     hooked = true;
     client.auth.onAuthStateChange(function (event, session) {
-      if (event === "SIGNED_OUT" || (event === "INITIAL_SESSION" && !session && !hasToken)) {
+      if (event === "SIGNED_OUT" || (event === "INITIAL_SESSION" && !session)) {
         location.replace(HOME);
       }
     });
